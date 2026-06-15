@@ -1,0 +1,15 @@
+{
+  "ranks": [
+    { "title": "DGP", "level": "Command", "field": false, "minRest": 0 },
+    { "rank": "ADGP", "level": "Command", "field": false, "minRest": 0 },
+    { "rank": "IG", "level": "Command", "field": false, "minRest": 0 },
+    { "rank": "DIG", "level": "Oversight", "field": true, "minRest": 12 },
+    { "rank": "SP", "level": "Oversight", "field": true, "minRest": 12 },
+    { "rank": "DSP", "level": "Manager", "field": true, "minRest": 12 },
+    { "rank": "Inspector", "level": "Manager", "field": true, "minRest": 12 },
+    { "rank": "SI", "level": "Sector", "field": true, "minRest": 8 },
+    { "rank": "ASI", "level": "Sector", "field": true, "minRest": 8 },
+    { "rank": "Head Constable", "level": "Sector", "field": true, "minRest": 8 },
+    { "rank": "Constable", "level": "Sector", "field": true, "minRest": 8 }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "zones": [
+    { "id": "Z-01", "name": "Bistupur Compound", "size_s": 4, "density_d": 2, "adjacencies": ["Z-02"], "lat": 22.792, "lng": 86.184 },
+    { "id": "Z-02", "name": "Sakchi Market", "size_s": 9, "density_d": 8, "adjacencies": ["Z-01", "Z-03"], "lat": 22.803, "lng": 86.200 },
+    { "id": "Z-03", "name": "Mango Bridge", "size_s": 6, "density_d": 5, "adjacencies": ["Z-02"], "lat": 22.820, "lng": 86.210 }
+  ],
+  "officers": [
+    { "officer_id": "HQ-001", "name": "Amit Kumar", "rank": "DGP", "fatigue_score": 0 },
+    { "officer_id": "MGR-101", "name": "Insp. Rajesh", "rank": "Inspector", "fatigue_score": 2 },
+    { "officer_id": "MGR-102", "name": "Insp. Priya", "rank": "Inspector", "fatigue_score": 3 },
+    { "officer_id": "FLD-501", "name": "Const. Ravi", "rank": "Constable", "fatigue_score": 5 },
+    { "officer_id": "FLD-502", "name": "Const. Suman", "rank": "Constable", "fatigue_score": 4 }
+  ]
+}
