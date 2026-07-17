@@ -12,9 +12,8 @@ if [ ! -d "node_modules" ]; then
 fi
 
 # 2. Start the application
-# For a standard React app, this uses react-scripts
 echo "🌐 Launching Dashboard..."
-echo "📍 Access URL: http://localhost:3000"
+echo "📍 Access URL: http://localhost:5173"
 echo "-------------------------------------------"
 
-npm start
+npm run dev
