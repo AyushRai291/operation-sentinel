@@ -1,94 +1,123 @@
 import { create } from 'zustand';
-import { getDefaultZones, generateDynamicOfficers } from './mock_data_generation';
+import { clearSession, getStoredSession, saveSession, sentinelApi } from '../api/client';
+
+const session = getStoredSession();
 
 export const useSentinelStore = create((set, get) => ({
-  isAuthenticated: false,
-  currentView: 'dashboard', 
-  
-  login: (id, pass) => {
-    if (id.toUpperCase() === 'ADMIN' && pass === 'SENTINEL') {
-      set({ isAuthenticated: true, auditLogs: [{ time: new Date().toLocaleTimeString(), type: 'SUCCESS', msg: 'Admin authenticated.' }] });
-      return true;
-    }
-    return false;
-  },
-  logout: () => set({ isAuthenticated: false, currentView: 'dashboard' }),
-  setView: (view) => set({ currentView: view }),
-
+  isAuthenticated: Boolean(session.token),
+  token: session.token,
+  user: session.user,
+  currentView: 'dashboard',
+  isLoading: false,
+  error: null,
+  realtimeConnected: false,
   totalForce: 0,
   currentStandby: 0,
+  reserveOfficers: [],
   zones: [],
   officers: [],
   roster: [],
   activeZoneId: null,
-  auditLogs: [], 
-  forceConfig: { command: 2, managers: 15, ground: 85 }, 
+  auditLogs: [],
 
-  addLog: (type, msg) => set((state) => ({ 
-    auditLogs: [{ time: new Date().toLocaleTimeString(), type, msg }, ...state.auditLogs] 
-  })),
-
-  setZones: (zones) => set({ zones }),
-  setRoster: (roster) => set({ roster }),
-  setCurrentStandby: (standby) => set({ currentStandby: standby }),
-  setActiveZoneId: (id) => set({ activeZoneId: id }),
-
-  addZone: () => set((state) => {
-    const newId = `Z-0${state.zones.length + 1}`;
-    const prevZone = state.zones[state.zones.length - 1]; 
-    const newZone = { 
-      id: newId, name: `Sector ${state.zones.length + 1}`, 
-      size_s: 5, density_d: 5, adjacencies: prevZone ? [prevZone.id] : [], 
-      lat: 22.8046 + (Math.random() - 0.5) * 0.05, lng: 86.2029 + (Math.random() - 0.5) * 0.05, version: 1 
-    };
-    const updatedZones = state.zones.map(z => prevZone && z.id === prevZone.id ? { ...z, adjacencies: [...z.adjacencies, newId] } : z);
-    return { zones: [...updatedZones, newZone] };
-  }),
-
-  updateZoneSync: (zoneId, newData) => {
-    const updatedZones = get().zones.map(z => z.id === zoneId ? { ...z, ...newData } : z);
-    set({ zones: updatedZones });
-    return updatedZones;
-  },
-
-  updateZoneSecure: async (zoneId, newData, expectedVersion) => {
-    await new Promise(res => setTimeout(res, 300)); 
-    const state = get();
-    const targetZone = state.zones.find(z => z.id === zoneId);
-    if (targetZone.version !== expectedVersion) {
-      get().addLog('CRITICAL', `OCC LOCK: Concurrency collision prevented.`);
-      throw new Error(`CONCURRENCY CONFLICT: Database Locked.`);
+  login: async (username, password) => {
+    set({ isLoading: true, error: null });
+    try {
+      const result = await sentinelApi.login(username, password);
+      saveSession(result);
+      set({ isAuthenticated: true, token: result.token, user: result.user, isLoading: false });
+      return true;
+    } catch (error) {
+      set({ isLoading: false, error: error.message });
+      return false;
     }
-    const updatedZones = state.zones.map(z => z.id === zoneId ? { ...z, ...newData, version: z.version + 1 } : z);
-    set({ zones: updatedZones });
-    return updatedZones;
+  },
+  logout: () => {
+    clearSession();
+    set({ isAuthenticated: false, token: null, user: null, zones: [], officers: [], roster: [], auditLogs: [] });
+  },
+  setView: (currentView) => set({ currentView }),
+  setRealtimeConnected: (realtimeConnected) => set({ realtimeConnected }),
+  setActiveZoneId: (activeZoneId) => set({ activeZoneId }),
+  clearError: () => set({ error: null }),
+
+  initializeSystem: async () => {
+    if (!get().token) return;
+    set({ isLoading: true, error: null });
+    try {
+      const [{ zones }, { officers }, rosterResult] = await Promise.all([
+        sentinelApi.getZones(),
+        sentinelApi.getOfficers(),
+        sentinelApi.generateRoster(30),
+      ]);
+      set({
+        zones,
+        officers,
+        totalForce: officers.length,
+        roster: rosterResult.roster,
+        reserveOfficers: rosterResult.reserveOfficers,
+        currentStandby: rosterResult.finalStandby,
+        isLoading: false,
+      });
+    } catch (error) {
+      if (error.status === 401) get().logout();
+      set({ isLoading: false, error: error.message });
+    }
   },
 
-  // 🚨 FIXED: Now perfectly synchronizes your inputs with total forces!
-  updateForceComposition: (command, managers, ground) => {
-    const newOfficers = generateDynamicOfficers(command, managers, ground);
-    set({ 
-      officers: newOfficers, 
-      totalForce: newOfficers.length, 
-      currentStandby: Math.floor(newOfficers.length * 0.15),
-      forceConfig: { command, managers, ground } 
-    });
+  updateZone: async (zoneId, changes, expectedVersion) => {
+    set({ isLoading: true, error: null });
+    try {
+      const { zone } = await sentinelApi.updateZone(zoneId, changes, expectedVersion);
+      set((state) => ({ zones: state.zones.map((item) => item.id === zone.id ? zone : item) }));
+      const rosterResult = await sentinelApi.generateRoster(30);
+      set({
+        roster: rosterResult.roster,
+        reserveOfficers: rosterResult.reserveOfficers,
+        currentStandby: rosterResult.finalStandby,
+        isLoading: false,
+      });
+      return zone;
+    } catch (error) {
+      set({ isLoading: false, error: error.message });
+      throw error;
+    }
   },
 
-  initializeSystem: () => {
-    const initialOfficers = generateDynamicOfficers(2, 15, 85);
-    const rawZones = getDefaultZones();
-    const versionedZones = rawZones.map((z, index) => {
-      const adjacencies = [];
-      if (index > 0) adjacencies.push(rawZones[index - 1].id);
-      if (index < rawZones.length - 1) adjacencies.push(rawZones[index + 1].id);
-      return { ...z, version: 1, adjacencies };
-    });
+  simulateCollision: async (zoneId, expectedVersion) => {
+    const results = await Promise.allSettled([
+      sentinelApi.updateZone(zoneId, { size_s: 5 }, expectedVersion),
+      sentinelApi.updateZone(zoneId, { size_s: 9 }, expectedVersion),
+    ]);
+    await get().initializeSystem();
+    return results;
+  },
 
-    set({ 
-      zones: versionedZones, officers: initialOfficers, totalForce: initialOfficers.length, 
-      currentStandby: Math.floor(initialOfficers.length * 0.15), forceConfig: { command: 2, managers: 15, ground: 85 }, 
-      auditLogs: [{ time: new Date().toLocaleTimeString(), type: 'SYSTEM', msg: 'System Initialized.' }]
-    });
-  }
+  resolveIncident: async (zoneId, absencePercent) => {
+    set({ isLoading: true, error: null });
+    try {
+      const result = await sentinelApi.resolveIncident(zoneId, absencePercent);
+      set({
+        roster: result.patchedRoster,
+        reserveOfficers: result.newReserveOfficers,
+        currentStandby: result.newReserveOfficers.length,
+        isLoading: false,
+      });
+      return result;
+    } catch (error) {
+      set({ isLoading: false, error: error.message });
+      throw error;
+    }
+  },
+
+  loadAuditLogs: async () => {
+    try {
+      const { logs } = await sentinelApi.getAuditLogs();
+      set({ auditLogs: logs });
+    } catch (error) {
+      set({ error: error.message });
+    }
+  },
+
+  applyRealtimeZone: (zone) => set((state) => ({ zones: state.zones.map((item) => item.id === zone.id ? zone : item) })),
 }));

@@ -1,30 +1,29 @@
 #!/usr/bin/env bash
-set -e # Exit immediately if a command fails
+set -e
 
 echo "==========================================="
 echo "🛠️  OPERATION SENTINEL: SETUP"
 echo "==========================================="
 
-# 1. Check if Node.js is installed
 if ! command -v node &> /dev/null; then
     echo "❌ Error: Node.js is not installed. Please install it to continue."
     exit 1
 fi
 
-# 2. Install Project Dependencies
-echo "📦 Installing npm packages..."
-# Using 'npm install' to ensure all packages in package.json are present
+echo "📦 Installing frontend packages..."
 npm install
+echo "📦 Installing backend packages..."
+npm install --prefix server
 
 if [ ! -f .env ]; then
     echo "📋 Creating environment file..."
-    touch .env
-    echo "REACT_APP_VERSION=1.0.0" > .env
-    echo "REACT_APP_SUPABASE_URL=https://maddszwyrdnjcdlaieas.supabase.co" >> .env
-    echo "REACT_APP_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." >> .env
-    echo "⚠️ Note: Fill in your actual ANON key in the .env file!"
+    cp .env.example .env
 fi
 
-# 4. Final Verification
-echo "✅ Setup complete. Ready to run the web server."
+if [ ! -f server/.env ]; then
+    echo "📋 Creating backend environment file..."
+    cp server/.env.example server/.env
+fi
+
+echo "✅ Setup complete. Configure server/.env, then run npm run dev:api and npm run dev in separate terminals."
 echo "==========================================="
